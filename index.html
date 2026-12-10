@@ -1,0 +1,332 @@
+<!doctype html>
+<html lang="zh-Hant" data-theme="morning">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#fff4e3">
+  <meta name="description" content="心音畫境島（Heart-Sound Artscape）：視覺藝術跨域線上策展 3D 互動展廳。">
+  <title>心音畫境島｜Heart-Sound Artscape</title>
+  <link rel="stylesheet" href="styles.css?v=17">
+  <script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
+  <script type="module" src="js/app.mjs?v=17"></script>
+</head>
+<body>
+  <header class="header">
+    <a class="brand" href="./" aria-label="心音畫境島首頁">
+      <span class="brand-icon" aria-hidden="true">🎨</span>
+      <span>心音畫境島<small>HEART-SOUND ARTSCAPE</small></span>
+    </a>
+    <div class="header-actions">
+      <span class="edition">視覺藝術跨域特展 · 601—607</span>
+      <button id="open-logbook-btn">🧭 成長日誌</button>
+      <button id="open-charts-btn" class="pill-accent">🏆 風雲榜</button>
+      <button id="rail-toggle" aria-controls="island-navigation" aria-expanded="true">◧ 收合導覽</button>
+      <button id="controls-toggle" aria-controls="display-controls" aria-expanded="true">☷ 控制列</button>
+      <button id="help" class="icon-button" aria-label="操作說明">?</button>
+    </div>
+  </header>
+
+  <div id="display-controls" class="dock" aria-label="顯示與聲音設定">
+    <div class="theme-switch" role="group" aria-label="底色主題">
+      <button data-theme="morning" aria-pressed="true"><i style="background:#fff4e3"></i>馬卡龍晨光</button>
+      <button data-theme="mist" aria-pressed="false"><i style="background:#e3eef9"></i>粉彩海霧</button>
+      <button data-theme="night" aria-pressed="false"><i style="background:#231d36"></i>星空夜海</button>
+    </div>
+    <span class="dock-divider"></span>
+    <button id="day-toggle" aria-pressed="false">☾ 切換夜晚</button>
+    <label class="light-label">
+      <span>光線</span>
+      <select id="lighting" aria-label="晝夜光線">
+        <option value="day">白天</option>
+        <option value="dusk">黃昏</option>
+        <option value="night">夜晚</option>
+      </select>
+    </label>
+    <button id="motion" aria-pressed="false">◌ 減少動態</button>
+    <button id="music" aria-pressed="false">♫ 開啟音樂</button>
+    <label class="music-volume">
+      <span>音量</span>
+      <input id="music-volume" type="range" min="0" max="100" step="1" value="35" aria-label="背景音樂音量">
+      <output id="music-volume-output" for="music-volume">35%</output>
+    </label>
+    <audio id="background-music" preload="none" loop></audio>
+    <button id="open-welcome-btn">✦ 島主歡迎看板</button>
+  </div>
+
+  <main class="workspace">
+    <aside class="rail" id="island-navigation">
+      <div class="eyebrow"><span></span> 每一種情緒都值得被溫柔看見</div>
+      <h1>聽見旋律，<br>看見<span>情緒色彩</span></h1>
+      <p class="intro">跟著策展島主，走進 601～607 的專輯封面與 AI 心音世界。</p>
+
+      <button class="center-entry" id="fly-center-btn">
+        <span class="entry-symbol">✦</span>
+        <span>前往中央策展主島<small>4 座互動展碑 · 色彩心理學 · 風雲榜</small></span>
+        <b>↗</b>
+      </button>
+
+      <div class="stele-quick-grid">
+        <button data-open-stele="stele-1">📜 策展指南</button>
+        <button data-open-stele="stele-2">🎨 色彩秘密</button>
+        <button data-open-stele="stele-3">💚 藝術療癒</button>
+        <button data-open-stele="stele-4">🏆 暢銷排行</button>
+      </div>
+
+      <label class="search-label" for="search">搜尋作品、創作者或心情</label>
+      <div class="search-box">
+        <span aria-hidden="true">⌕</span>
+        <input id="search" type="search" placeholder="搜尋姓名、歌名、情緒關鍵字…" autocomplete="off">
+      </div>
+
+      <label class="sr-only" for="group">篩選班級</label>
+      <select id="group">
+        <option value="">全部班級（601～607 畫境島）</option>
+        <option value="601">601 珊瑚心語島</option>
+        <option value="602">602 薄荷微風島</option>
+        <option value="603">603 晴空漫步島</option>
+        <option value="604">604 奶油陽光島</option>
+        <option value="605">605 薰衣草夢境島</option>
+        <option value="606">606 蜜桃夕陽島</option>
+        <option value="607">607 湖水靜謐島</option>
+      </select>
+
+      <nav id="course-list" aria-label="班級與作品清單" tabindex="-1"></nav>
+      <p id="search-status" class="small" role="status"></p>
+      <footer class="rail-footer">
+        <span>© 心音畫境島 · 視覺藝術跨域策展</span>
+      </footer>
+    </aside>
+
+    <section class="map" aria-label="互動 3D 心音畫境群島">
+      <div class="map-heading">
+        <span class="eyebrow">HEART-SOUND ARCHIPELAGO</span>
+        <p>心音畫境・策展主島</p>
+        <small id="focus-hint">WASD／方向鍵漫遊 · 滑鼠拖曳旋轉 · 點擊畫架或展碑</small>
+      </div>
+
+      <div id="scene">
+        <div id="map-status" role="status">正在升起心音畫境群島…</div>
+      </div>
+
+      <!-- 策展島主歡迎看板 -->
+      <div id="welcome-banner" class="welcome-banner" role="region" aria-label="策展島主歡迎看板">
+        <div class="welcome-card">
+          <span class="welcome-badge">✦ 視覺藝術老師／策展島主邀請函</span>
+          <h2 id="welcome-message">歡迎登陸島主的【心音畫境島】——一場看得見情緒色彩、也聽見內心旋律的視覺藝術特展</h2>
+          <p id="welcome-note"></p>
+          <div class="welcome-actions">
+            <button id="start-explore-btn" class="primary">開始登島漫遊 ✦</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 平板 / 手機觸控方向鍵 (D-Pad) -->
+      <div class="touch-dpad" aria-label="方向移動控制">
+        <button type="button" class="dpad-btn dpad-up" data-dir="up" aria-label="向前移動">▲</button>
+        <button type="button" class="dpad-btn dpad-left" data-dir="left" aria-label="向左移動">◀</button>
+        <button type="button" class="dpad-btn dpad-right" data-dir="right" aria-label="向右移動">▶</button>
+        <button type="button" class="dpad-btn dpad-down" data-dir="down" aria-label="向後移動">▼</button>
+      </div>
+
+      <div id="class-artwork-bar" class="gallery-bar" hidden></div>
+
+      <button id="overview" class="overview">⌖ 回到群島全景</button>
+    </section>
+  </main>
+
+  <!-- 中央主島 4 座發光互動藝術碑燈箱 -->
+  <dialog id="stele-dialog" class="stele-dialog" aria-labelledby="stele-title">
+    <button class="dialog-close icon-button" aria-label="關閉展碑">✕</button>
+    <span id="stele-badge" class="stele-badge"></span>
+    <h2 id="stele-title"></h2>
+    <p id="stele-summary" class="stele-summary"></p>
+    <div id="stele-body"></div>
+  </dialog>
+
+  <!-- 心音畫境・作品燈箱視窗 -->
+  <dialog id="artwork-dialog" class="artwork-dialog" aria-labelledby="artwork-title">
+    <button class="dialog-close icon-button" aria-label="關閉作品燈箱">✕</button>
+    <div class="artwork-layout">
+      <div class="artwork-left">
+        <div class="artwork-frame">
+          <img id="artwork-img" alt="">
+        </div>
+        <div class="artwork-nav">
+          <button type="button" id="artwork-prev">← 同班上一幅</button>
+          <button type="button" id="artwork-next">同班下一幅 →</button>
+        </div>
+      </div>
+
+      <div class="artwork-right">
+        <span id="artwork-class-badge" class="artwork-class-badge"></span>
+        <h2 id="artwork-title"></h2>
+        <p id="artwork-artist" class="artwork-artist"></p>
+        <p class="artwork-credit">歌曲播放封面：手繪原創／配樂：AI 協作（Suno）</p>
+        <blockquote id="artwork-mood" class="artwork-mood"></blockquote>
+
+        <div class="suno-box">
+          <a id="artwork-suno-link" href="https://suno.com/" target="_blank" rel="noopener noreferrer" class="suno-btn">
+            🎵 聆聽他的心音（前往 Suno 播放） ↗
+          </a>
+        </div>
+
+        <div class="vote-grid">
+          <button type="button" id="vote-cover-btn" class="vote-btn vote-cover">
+            <span class="vote-title">🎨 封面超吸睛</span>
+            <span class="vote-meta"><b id="cover-votes-count">0</b> 票 · <em class="vote-status">+1 視覺人氣</em></span>
+          </button>
+          <button type="button" id="vote-music-btn" class="vote-btn vote-music">
+            <span class="vote-title">🎵 旋律超搭調</span>
+            <span class="vote-meta"><b id="music-votes-count">0</b> 票 · <em class="vote-status">+1 心音共鳴</em></span>
+          </button>
+        </div>
+
+        <div class="comment-wall">
+          <h3>💌 暖心回饋留言牆</h3>
+          <div id="canned-stickers" class="canned-stickers"></div>
+          <form id="comment-form" class="comment-form">
+            <label class="sr-only" for="comment-input">輸入暖心鼓勵</label>
+            <input id="comment-input" type="text" maxlength="100" placeholder="寫下一句暖心的鼓勵…" required>
+            <button type="submit" class="primary">送出</button>
+          </form>
+          <div id="artwork-comments-list" class="comments-list"></div>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- 情緒精靈與島主對話框 -->
+  <dialog id="character-dialog" class="character-dialog" aria-labelledby="char-name">
+    <button class="dialog-close icon-button" aria-label="關閉角色對話">✕</button>
+    <div class="char-header">
+      <div id="char-avatar" class="char-avatar" aria-hidden="true"></div>
+      <div>
+        <span id="char-role" class="char-role"></span>
+        <h2 id="char-name"></h2>
+      </div>
+    </div>
+    <blockquote id="char-speech" class="char-speech"></blockquote>
+    <div class="char-actions">
+      <button type="button" id="char-next-line">💬 再聽一句心裡話</button>
+      <button type="button" id="char-go-song" class="primary">🎵 聽聽代表我心情的作品 ↗</button>
+    </div>
+  </dialog>
+
+  <!-- 課程成長反思牆 Modal -->
+  <dialog id="logbook-dialog" class="logbook-dialog" aria-labelledby="logbook-title">
+    <button class="dialog-close icon-button" aria-label="關閉航行成長日誌">✕</button>
+    <div class="logbook-top">
+      <div>
+        <span class="stele-badge" style="background:linear-gradient(135deg,#7c5295,#e06d53)">SAILOR'S GROWTH LOGBOOK</span>
+        <h2 id="logbook-title">🧭 登島前後的你，有哪些新發現與成長？</h2>
+        <p class="logbook-sub">經過這次「情緒專輯」的創作與賞析，請先點選下方 1～2 個最有感的成長方向，勾選你的「負責任行動」，再用「課程前，我……；課程後，我發現……」或具體例子，寫下你的學習收穫（至少 30 字）：</p>
+      </div>
+      <button type="button" id="teacher-mode-btn" class="teacher-btn">🔑 教師審核模式</button>
+    </div>
+
+    <div class="logbook-layout">
+      <!-- 左側：已通過審核的班級日誌展示區（及教師審核區） -->
+      <section class="logbook-wall-col">
+        <div class="wall-header">
+          <h3 id="logbook-wall-heading">🌟 班級航行成長日誌牆</h3>
+          <select id="logbook-filter-class" aria-label="篩選班級日誌">
+            <option value="601">601 珊瑚心語島</option>
+            <option value="602">602 薄荷微風島</option>
+            <option value="603">603 晴空漫步島</option>
+            <option value="604">604 奶油陽光島</option>
+            <option value="605">605 薰衣草夢境島</option>
+            <option value="606">606 蜜桃夕陽島</option>
+            <option value="607">607 湖水靜謐島</option>
+          </select>
+        </div>
+
+        <div id="teacher-mod-panel" class="teacher-mod-panel" hidden>
+          <h4>🛡️ 教師審核管理區（可一鍵公開或隱藏）</h4>
+          <div id="teacher-mod-list" class="logbook-cards"></div>
+        </div>
+
+        <div id="logbook-approved-list" class="logbook-cards"></div>
+      </section>
+
+      <!-- 右側：留下你的航行成長日誌表單區 -->
+      <section class="logbook-form-col">
+        <h3>✍️ 留下你的航行成長日誌</h3>
+        <form id="logbook-form">
+          <div class="form-row">
+            <label>
+              <span>班級</span>
+              <select id="log-class" required>
+                <option value="601">601 班</option>
+                <option value="602">602 班</option>
+                <option value="603">603 班</option>
+                <option value="604">604 班</option>
+                <option value="605">605 班</option>
+                <option value="606">606 班</option>
+                <option value="607">607 班</option>
+              </select>
+            </label>
+            <label>
+              <span>座號與藝名／暱稱 *</span>
+              <input id="log-author" type="text" maxlength="24" placeholder="例：05號 小畫家" required>
+            </label>
+          </div>
+
+          <div class="sel-picker">
+            <span class="picker-label">1. 請選擇 1～2 個最有感的成長方向（必選）：</span>
+            <div id="sel-pills" class="sel-pills"></div>
+            <div id="sel-scaffold-box" class="sel-scaffold-box" hidden></div>
+          </div>
+
+          <div class="responsible-box">
+            <span class="picker-label">2.「負責任的決定」素養閉環檢核（必全數勾選）：</span>
+            <label class="check-row">
+              <input type="checkbox" id="chk-privacy">
+              <span><strong>安全創作與隱私保護</strong>：我在創作與作品介紹中保護了自己與他人的隱私（不透露真實個資），並誠實標註 AI 協作。</span>
+            </label>
+            <label class="check-row">
+              <input type="checkbox" id="chk-caring">
+              <span><strong>友善互動與社會關懷</strong>：我已思考留言對他人的影響，用尊重、同理與暖心的方式回應同學的作品。</span>
+            </label>
+          </div>
+
+          <div class="textarea-wrap">
+            <div class="textarea-head">
+              <span class="picker-label">3. 寫下你的航行成長收穫（至少 30 字）：</span>
+              <span id="log-char-count" class="char-count">0 / 30 字</span>
+            </div>
+            <textarea id="log-content" rows="4" maxlength="400" placeholder="範例：「【藝術表達＋自我管理】課程前，考不好時我只會把悶氣憋在心裡；課程後，我學會用深藍色和漩渦線條畫出焦慮，聽著自己做的 AI 音樂，心情真的平靜很多！」"></textarea>
+          </div>
+
+          <button type="submit" id="log-submit-btn" class="primary submit-log-btn" disabled>🚀 送出日誌並領取「心靈領航員證書」</button>
+        </form>
+      </section>
+    </div>
+  </dialog>
+
+  <!-- 心靈領航員證書 Modal -->
+  <dialog id="certificate-dialog" class="certificate-dialog" aria-labelledby="cert-title">
+    <button class="dialog-close icon-button" aria-label="關閉證書">✕</button>
+    <h2 id="cert-title">🏅 恭喜獲得【心靈領航員證書】！</h2>
+    <p class="cert-note">你的航行成長日誌已成功送出，待島主老師審核通過後就會公開在班級日誌牆上！現在可下載或列印專屬紀念證書：</p>
+    <div id="certificate-sheet" class="certificate-sheet"></div>
+    <div class="cert-actions">
+      <button type="button" id="download-cert-png" class="primary">⬇️ 下載證書 PNG</button>
+      <button type="button" id="print-cert-btn">🖨️ 列印證書</button>
+    </div>
+  </dialog>
+
+  <!-- 操作說明 -->
+  <dialog id="help-dialog">
+    <button class="dialog-close icon-button" aria-label="關閉說明">✕</button>
+    <h2>🎨 心音畫境島・漫遊說明</h2>
+    <ul>
+      <li><strong>電腦操作</strong>：使用 <code>W A S D</code> 或 <code>方向鍵</code> 在群島間自由移動；滑鼠左鍵拖曳旋轉視角、滾輪縮放；點擊島嶼、發光藝術碑或 3D 音樂畫架即可互動。</li>
+      <li><strong>平板 / 手機操作</strong>：單指拖曳旋轉、雙指捏合縮放；左下角提供「方向鍵」可輕鬆漫遊；直接點擊畫架或上方班級清單開啟作品燈箱。</li>
+      <li><strong>雙重人氣投票</strong>：「🎨 封面超吸睛」計入最佳封面設計榜，「🎵 旋律超搭調」計入人氣單曲榜，可在中央主島「展碑四」查看即時排行並一鍵傳送！</li>
+      <li><strong>暖心回饋</strong>：可用一鍵罐頭貼紙或親手寫下鼓勵，目前投票與留言會保存在本機瀏覽器中。</li>
+    </ul>
+  </dialog>
+
+  <div id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>
