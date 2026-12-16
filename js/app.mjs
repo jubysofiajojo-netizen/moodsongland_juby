@@ -5,8 +5,8 @@ import {
   CANNED_COMMENTS,
   toDirectImageUrl,
   createPlaceholderCover
-} from "../data.js?v=21";
-import { createStore } from "./store.mjs?v=21";
+} from "../data.js?v=23";
+import { createStore } from "./store.mjs?v=23";
 import { setupMusic } from "./music.mjs";
 import { CHARACTERS_DATA } from "./characters.mjs?v=9";
 import {
@@ -15,7 +15,7 @@ import {
   createLogbookStore,
   buildNavigatorCertificateSvg,
   certificateSvgToPngBlob
-} from "./logbook.mjs?v=11";
+} from "./logbook.mjs?v=23";
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
@@ -709,7 +709,7 @@ function bindEvents() {
       renderLogbookWall();
       return;
     }
-    const code = window.prompt(`請輸入教師審核密碼（預設測試密碼：${TEACHER_PASSCODE}）：`);
+    const code = window.prompt("請輸入教師審核密碼：");
     if (code === null) return;
     if (code.trim() === TEACHER_PASSCODE) {
       teacherMode = true;
@@ -808,6 +808,12 @@ async function init() {
   applyLighting(lighting);
   applyReduced(reduced);
 
+  // 若已設定 GAS_API_URL，背景同步全校即時票數、留言與成長日誌
+  Promise.all([store.loadRemote(), logbookStore.loadRemote()]).then(([sOk, lOk]) => {
+    if (sOk) renderSidebar();
+    if (lOk && $("#logbook-dialog")?.open) renderLogbookWall();
+  });
+
   let hasWebGL = false;
   try {
     const c = document.createElement("canvas");
@@ -824,7 +830,7 @@ async function init() {
   }
 
   try {
-    const { createScene } = await import("./scene.mjs?v=21");
+    const { createScene } = await import("./scene.mjs?v=23");
     scene = createScene($("#scene"), {
       artworks: store.getAllArtworks(),
       onSelectIsland: () => {},
