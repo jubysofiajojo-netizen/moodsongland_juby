@@ -3,9 +3,9 @@ import { OrbitControls } from "../vendor/OrbitControls.js";
 import { CSS2DRenderer, CSS2DObject } from "../vendor/CSS2DRenderer.js";
 import { placeOverviewLabels } from "./overview-labels.mjs";
 import { createSeascape } from "./seascape.mjs?v=15";
-import { createInterior } from "./interior.mjs?v=23";
+import { createInterior } from "./interior.mjs?v=26";
 import { CHARACTERS_DATA, buildCharacterMesh, animateCharacterWalk } from "./characters.mjs?v=9";
-import { CLASSES_META, STELES_DATA } from "../data.js?v=23";
+import { CLASSES_META, STELES_DATA } from "../data.js?v=26";
 
 const RAINBOW_COLORS = ["#ff8fa3", "#ffad7a", "#ffd972", "#7fd4b3", "#7cc6fe", "#bfa5f5"];
 
