@@ -1,4 +1,4 @@
-import { ARTWORKS_DATA, GAS_API_URL } from "../data.js?v=18";
+import { ARTWORKS_DATA, GAS_API_URL } from "../data.js?v=21";
 
 const STORAGE_KEY = "heart-sound-artscape-v1";
 
