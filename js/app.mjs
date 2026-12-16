@@ -5,8 +5,8 @@ import {
   CANNED_COMMENTS,
   toDirectImageUrl,
   createPlaceholderCover
-} from "../data.js?v=23";
-import { createStore } from "./store.mjs?v=23";
+} from "../data.js?v=26";
+import { createStore } from "./store.mjs?v=26";
 import { setupMusic } from "./music.mjs";
 import { CHARACTERS_DATA } from "./characters.mjs?v=9";
 import {
@@ -15,7 +15,7 @@ import {
   createLogbookStore,
   buildNavigatorCertificateSvg,
   certificateSvgToPngBlob
-} from "./logbook.mjs?v=23";
+} from "./logbook.mjs?v=26";
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
@@ -836,7 +836,7 @@ async function init() {
   }
 
   try {
-    const { createScene } = await import("./scene.mjs?v=23");
+    const { createScene } = await import("./scene.mjs?v=26");
     scene = createScene($("#scene"), {
       artworks: store.getAllArtworks(),
       onSelectIsland: () => {},
