@@ -5,8 +5,8 @@ import {
   CANNED_COMMENTS,
   toDirectImageUrl,
   createPlaceholderCover
-} from "../data.js?v=18";
-import { createStore } from "./store.mjs?v=18";
+} from "../data.js?v=21";
+import { createStore } from "./store.mjs?v=21";
 import { setupMusic } from "./music.mjs";
 import { CHARACTERS_DATA } from "./characters.mjs?v=9";
 import {
@@ -824,7 +824,7 @@ async function init() {
   }
 
   try {
-    const { createScene } = await import("./scene.mjs?v=19");
+    const { createScene } = await import("./scene.mjs?v=21");
     scene = createScene($("#scene"), {
       artworks: store.getAllArtworks(),
       onSelectIsland: () => {},
