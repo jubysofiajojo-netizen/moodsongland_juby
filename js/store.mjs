@@ -1,4 +1,4 @@
-import { ARTWORKS_DATA, GAS_API_URL } from "../data.js?v=21";
+import { ARTWORKS_DATA, GAS_API_URL } from "../data.js?v=23";
 
 const STORAGE_KEY = "heart-sound-artscape-v1";
 
@@ -47,7 +47,7 @@ export function createStore() {
       await fetch(GAS_API_URL, {
         method: "POST",
         mode: "no-cors",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
         body: JSON.stringify(payload)
       });
     } catch {
@@ -55,16 +55,43 @@ export function createStore() {
     }
   }
 
+  let remoteData = null;
+
+  async function loadRemote() {
+    if (!GAS_API_URL) return false;
+    try {
+      const res = await fetch(`${GAS_API_URL}?t=${Date.now()}`);
+      if (!res.ok) return false;
+      const data = await res.json();
+      if (data && typeof data === "object") {
+        remoteData = {
+          votes: data.votes || {},
+          comments: data.comments || {}
+        };
+        return true;
+      }
+    } catch {
+      // ignore offline
+    }
+    return false;
+  }
+
   function getArtwork(id) {
     const base = ARTWORKS_DATA.find((a) => a.id === id);
     if (!base) return null;
-    const v = saved.votes[id] || {};
-    const extraComments = saved.comments[id] || [];
+    const vLocal = saved.votes[id] || {};
+    const vRemote = remoteData?.votes?.[id] || {};
+    const coverVotes = (Number(base.coverVotes) || 0) + Math.max(Number(vLocal.cover) || 0, Number(vRemote.cover) || 0);
+    const musicVotes = (Number(base.musicVotes) || 0) + Math.max(Number(vLocal.music) || 0, Number(vRemote.music) || 0);
+    const mergedComments = [...(base.comments || []), ...(remoteData?.comments?.[id] || [])];
+    for (const c of saved.comments[id] || []) {
+      if (!mergedComments.includes(c)) mergedComments.push(c);
+    }
     return {
       ...base,
-      coverVotes: (Number(base.coverVotes) || 0) + (Number(v.cover) || 0),
-      musicVotes: (Number(base.musicVotes) || 0) + (Number(v.music) || 0),
-      comments: [...(base.comments || []), ...extraComments],
+      coverVotes,
+      musicVotes,
+      comments: mergedComments,
       hasVotedCover: Boolean(saved.userVoted[`${id}:cover`]),
       hasVotedMusic: Boolean(saved.userVoted[`${id}:music`])
     };
@@ -134,6 +161,7 @@ export function createStore() {
     voteMusic,
     addComment,
     getTopCoverCharts,
-    getTopMusicCharts
+    getTopMusicCharts,
+    loadRemote
   };
 }
