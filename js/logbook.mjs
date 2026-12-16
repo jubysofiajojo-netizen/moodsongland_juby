@@ -1,7 +1,7 @@
-import { GAS_API_URL } from "../data.js?v=21";
+import { GAS_API_URL } from "../data.js?v=23";
 
 const LOGBOOK_KEY = "heart-sound-logbook-v1";
-export const TEACHER_PASSCODE = "6666";
+export const TEACHER_PASSCODE = "602651314";
 
 export const SEL_DIMENSIONS = [
   {
@@ -91,18 +91,39 @@ export function createLogbookStore() {
     }
   }
 
-  async function syncLogToGAS(entry) {
+  async function syncLogToGAS(payload) {
     if (!GAS_API_URL) return;
     try {
       await fetch(GAS_API_URL, {
         method: "POST",
         mode: "no-cors",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "logbook", ...entry })
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify(payload)
       });
     } catch {
       // ignore offline
     }
+  }
+
+  async function loadRemote() {
+    if (!GAS_API_URL) return false;
+    try {
+      const res = await fetch(`${GAS_API_URL}?t=${Date.now()}`);
+      if (!res.ok) return false;
+      const data = await res.json();
+      if (Array.isArray(data?.logs)) {
+        const byId = new Map(logs.map((l) => [l.id, l]));
+        for (const remoteLog of data.logs) {
+          if (remoteLog && remoteLog.id) byId.set(remoteLog.id, remoteLog);
+        }
+        logs = [...byId.values()];
+        persist();
+        return true;
+      }
+    } catch {
+      // ignore offline
+    }
+    return false;
   }
 
   function getApprovedByClass(classId) {
@@ -134,7 +155,7 @@ export function createLogbookStore() {
     };
     logs.unshift(entry);
     persist();
-    syncLogToGAS(entry);
+    syncLogToGAS({ action: "logbook", ...entry });
     return entry;
   }
 
@@ -143,6 +164,7 @@ export function createLogbookStore() {
     if (!item) return null;
     item.status = status;
     persist();
+    syncLogToGAS({ action: "moderate", id: logId, status });
     return item;
   }
 
@@ -151,7 +173,8 @@ export function createLogbookStore() {
     getAllByClass,
     getPendingCount,
     submitLog,
-    setStatus
+    setStatus,
+    loadRemote
   };
 }
 
