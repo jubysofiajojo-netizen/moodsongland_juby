@@ -5,7 +5,7 @@ import {
   STELES_DATA,
   toDirectImageUrl,
   createPlaceholderCover
-} from "../data.js?v=21";
+} from "../data.js?v=23";
 import { CHARACTERS_DATA, buildCharacterMesh, animateCharacterWalk } from "./characters.mjs?v=9";
 
 export function createInterior(
