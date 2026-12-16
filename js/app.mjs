@@ -647,8 +647,12 @@ function bindEvents() {
     modPanel.hidden = !teacherMode;
 
     if (teacherMode) {
-      const allLogs = logbookStore.getAllByClass(cls);
+      const allLogs = logbookStore.getAllByClass("");
+      const statusOrder = { pending: 0, approved: 1, rejected: 2 };
+      allLogs.sort((a, b) => (statusOrder[a.status] ?? 9) - (statusOrder[b.status] ?? 9));
+      const pendingCnt = allLogs.filter((l) => l.status === "pending").length;
       const statusText = { pending: "⏳ 待審核", approved: "✅ 已公開", rejected: "🙈 已隱藏" };
+      modPanel.querySelector("h4").textContent = `🛡️ 教師審核管理區（全學年待審核 ${pendingCnt} 筆／共 ${allLogs.length} 筆）`;
       $("#teacher-mod-list").innerHTML =
         allLogs
           .map(
@@ -665,7 +669,7 @@ function bindEvents() {
             </div>
           </article>`
           )
-          .join("") || '<p class="small">本班目前無任何日誌紀錄。</p>';
+          .join("") || '<p class="small">目前全學年尚無任何日誌紀錄。</p>';
     }
   }
 
@@ -703,7 +707,7 @@ function bindEvents() {
     $(sel).addEventListener("change", validateLogForm);
   });
 
-  $("#teacher-mode-btn").addEventListener("click", () => {
+  $("#teacher-mode-btn").addEventListener("click", async () => {
     if (teacherMode) {
       teacherMode = false;
       renderLogbookWall();
@@ -714,7 +718,9 @@ function bindEvents() {
     if (code.trim() === TEACHER_PASSCODE) {
       teacherMode = true;
       renderLogbookWall();
-      toast("🔓 已進入教師審核模式");
+      toast("🔓 已進入教師審核模式，正在同步最新日誌…");
+      const ok = await logbookStore.loadRemote();
+      if (ok) renderLogbookWall();
     } else {
       toast("密碼不正確，請再試一次。");
     }
