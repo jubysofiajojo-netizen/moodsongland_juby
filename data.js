@@ -7,7 +7,7 @@
  */
 
 // 預留 Google Apps Script API 接口（未來填入部署後的 Web App URL 即可同步全校即時票數與留言）
-export const GAS_API_URL = "";
+export const GAS_API_URL = "https://script.google.com/macros/s/AKfycbzvjmlunSeAbeZY6w-4xaCOrCVXCNxxp8Yuq4h5vO4hmFfZKJvVkjDxgcmIw9eHSh6e3A/exec";
 
 export const CURATOR_INFO = {
   title: "心音畫境島",
