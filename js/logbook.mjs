@@ -1,4 +1,4 @@
-import { GAS_API_URL } from "../data.js?v=23";
+import { GAS_API_URL } from "../data.js?v=26";
 
 const LOGBOOK_KEY = "heart-sound-logbook-v1";
 export const TEACHER_PASSCODE = "602651314";
@@ -112,6 +112,13 @@ export function createLogbookStore() {
       if (!res.ok) return false;
       const data = await res.json();
       if (Array.isArray(data?.logs)) {
+        const remoteIds = new Set(data.logs.map((r) => r && r.id).filter(Boolean));
+        // 若學生在舊版離線／未接通雲端前曾在本機送出過日誌，開站時自動補傳至雲端試算表
+        for (const localLog of logs) {
+          if (localLog.id && !localLog.id.startsWith("log_seed_") && !remoteIds.has(localLog.id)) {
+            syncLogToGAS({ action: "logbook", ...localLog });
+          }
+        }
         const byId = new Map(logs.map((l) => [l.id, l]));
         for (const remoteLog of data.logs) {
           if (remoteLog && remoteLog.id) byId.set(remoteLog.id, remoteLog);
