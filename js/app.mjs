@@ -5,8 +5,8 @@ import {
   CANNED_COMMENTS,
   toDirectImageUrl,
   createPlaceholderCover
-} from "../data.js?v=26";
-import { createStore } from "./store.mjs?v=26";
+} from "../data.js?v=28";
+import { createStore } from "./store.mjs?v=28";
 import { setupMusic } from "./music.mjs";
 import { CHARACTERS_DATA } from "./characters.mjs?v=9";
 import {
@@ -15,7 +15,7 @@ import {
   createLogbookStore,
   buildNavigatorCertificateSvg,
   certificateSvgToPngBlob
-} from "./logbook.mjs?v=26";
+} from "./logbook.mjs?v=28";
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
@@ -370,6 +370,17 @@ function openArtworkModal(artworkId) {
 
   const dlg = $("#artwork-dialog");
   if (!dlg.open) dlg.showModal();
+
+  // 每次開啟作品燈箱時背景抓取最新雲端票數與留言，不需整頁重整就能看到大家的新留言
+  store.loadRemote().then((ok) => {
+    if (ok && currentArtworkId === artworkId) {
+      const fresh = store.getArtwork(artworkId);
+      if (fresh) {
+        updateArtworkVotesAndComments(fresh);
+        renderSidebar();
+      }
+    }
+  });
 }
 
 function updateArtworkVotesAndComments(art) {
@@ -836,7 +847,7 @@ async function init() {
   }
 
   try {
-    const { createScene } = await import("./scene.mjs?v=26");
+    const { createScene } = await import("./scene.mjs?v=28");
     scene = createScene($("#scene"), {
       artworks: store.getAllArtworks(),
       onSelectIsland: () => {},
