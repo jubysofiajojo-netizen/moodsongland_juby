@@ -5,17 +5,17 @@ import {
   CANNED_COMMENTS,
   toDirectImageUrl,
   createPlaceholderCover
-} from "../data.js?v=28";
-import { createStore } from "./store.mjs?v=28";
+} from "../data.js?v=31";
+import { createStore } from "./store.mjs?v=31";
 import { setupMusic } from "./music.mjs";
 import { CHARACTERS_DATA } from "./characters.mjs?v=9";
 import {
   SEL_DIMENSIONS,
-  TEACHER_PASSCODE,
   createLogbookStore,
   buildNavigatorCertificateSvg,
   certificateSvgToPngBlob
-} from "./logbook.mjs?v=28";
+} from "./logbook.mjs?v=31";
+import { AVATAR_OPTIONS, createAvatarStore, formatDisplayName } from "./avatar.mjs?v=31";
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
@@ -26,6 +26,7 @@ const esc = (s) =>
 
 const store = createStore();
 const logbookStore = createLogbookStore();
+const avatarStore = createAvatarStore();
 let scene = null;
 let openLogbookModal = () => {};
 let currentClassId = null;
@@ -422,6 +423,9 @@ function bindEvents() {
   $("#welcome-note").textContent = CURATOR_INFO.curatorNote;
   $("#start-explore-btn").addEventListener("click", () => {
     $("#welcome-banner").hidden = true;
+    if (!avatarStore.getProfile().configured) {
+      openAvatarModal();
+    }
   });
   $("#open-welcome-btn").addEventListener("click", () => {
     $("#welcome-banner").hidden = false;
@@ -458,6 +462,7 @@ function bindEvents() {
   // 導覽與傳送按鈕
   $("#overview").addEventListener("click", () => scene?.overview());
   $("#fly-center-btn").addEventListener("click", () => scene?.focusIsland("center"));
+  $("#open-avatar-btn").addEventListener("click", () => openAvatarModal());
   $("#open-logbook-btn").addEventListener("click", () => openLogbookModal(currentClassId && currentClassId !== "center" ? currentClassId : "601"));
   $("#open-charts-btn").addEventListener("click", () => {
     scene?.focusIsland("center");
@@ -592,6 +597,7 @@ function bindEvents() {
   // 航行成長日誌與心靈領航員證書
   let selectedSelIds = [];
   let teacherMode = false;
+  let teacherPasscode = "";
   let lastCertSvg = "";
 
   function renderSelPicker() {
@@ -721,13 +727,22 @@ function bindEvents() {
   $("#teacher-mode-btn").addEventListener("click", async () => {
     if (teacherMode) {
       teacherMode = false;
+      teacherPasscode = "";
       renderLogbookWall();
       return;
     }
     const code = window.prompt("請輸入教師審核密碼：");
     if (code === null) return;
-    if (code.trim() === TEACHER_PASSCODE) {
+    const trimmed = code.trim();
+    if (!trimmed) {
+      toast("請輸入密碼。");
+      return;
+    }
+    toast("正在驗證教師權限…");
+    const verified = await logbookStore.verifyTeacher(trimmed);
+    if (verified) {
       teacherMode = true;
+      teacherPasscode = trimmed;
       renderLogbookWall();
       toast("🔓 已進入教師審核模式，正在同步最新日誌…");
       const ok = await logbookStore.loadRemote();
@@ -740,7 +755,7 @@ function bindEvents() {
   $("#teacher-mod-list").addEventListener("click", (e) => {
     const btn = e.target.closest("[data-mod-id]");
     if (!btn) return;
-    logbookStore.setStatus(btn.dataset.modId, btn.dataset.modStatus);
+    logbookStore.setStatus(btn.dataset.modId, btn.dataset.modStatus, teacherPasscode);
     renderLogbookWall();
     toast(btn.dataset.modStatus === "approved" ? "✓ 已通過並公開至班級日誌牆" : "已將該日誌隱藏");
   });
@@ -792,6 +807,122 @@ function bindEvents() {
     }
   });
   $("#print-cert-btn").addEventListener("click", () => window.print());
+
+  // 我的小畫家替身換裝 Modal
+  let avatarDraft = avatarStore.getProfile();
+
+  function renderAvatarForm() {
+    $("#avatar-role-tabs").innerHTML = AVATAR_OPTIONS.roles
+      .map(
+        (r) =>
+          `<button type="button" class="${avatarDraft.role === r.id ? "selected" : ""}" data-av-role="${r.id}">${esc(r.label)}</button>`
+      )
+      .join("");
+
+    const isStudent = avatarDraft.role === "student";
+    $("#avatar-student-fields").hidden = !isStudent;
+    $("#avatar-guest-fields").hidden = isStudent;
+    $("#av-guest-label").textContent =
+      avatarDraft.role === "teacher" ? "老師稱呼（免填座號）" : "家長／來賓稱呼（免填座號）";
+    $("#av-nick-guest").placeholder =
+      avatarDraft.role === "teacher" ? "例：視覺藝術老師" : "例：小叡媽媽／來賓小畫家";
+
+    $("#avatar-hair-styles").innerHTML = AVATAR_OPTIONS.hairStyles
+      .map(
+        (h) =>
+          `<button type="button" class="sel-pill ${avatarDraft.hairStyle === h.id ? "selected" : ""}" data-av-hair="${h.id}">${esc(h.label)}</button>`
+      )
+      .join("");
+
+    $("#avatar-hats").innerHTML = AVATAR_OPTIONS.hats
+      .map(
+        (h) =>
+          `<button type="button" class="sel-pill ${avatarDraft.hat === h.id ? "selected" : ""}" data-av-hat="${h.id}">${esc(h.label)}</button>`
+      )
+      .join("");
+
+    $("#avatar-hair-colors").innerHTML = AVATAR_OPTIONS.hairColors
+      .map(
+        (c) =>
+          `<button type="button" class="color-dot ${avatarDraft.hairColor === c.hex ? "selected" : ""}" style="background:${c.hex}" title="${esc(c.name)}" data-av-hcolor="${c.hex}"></button>`
+      )
+      .join("");
+
+    $("#avatar-outfit-colors").innerHTML = AVATAR_OPTIONS.outfitColors
+      .map(
+        (c) =>
+          `<button type="button" class="color-dot ${avatarDraft.outfitColor === c.hex ? "selected" : ""}" style="background:${c.hex}" title="${esc(c.name)}" data-av-ocolor="${c.hex}"></button>`
+      )
+      .join("");
+  }
+
+  function openAvatarModal() {
+    avatarDraft = avatarStore.getProfile();
+    $("#av-class").value = avatarDraft.classId || "601";
+    $("#av-seat").value = avatarDraft.seatNumber || "01";
+    if (avatarDraft.role === "student") {
+      $("#av-nick-student").value = avatarDraft.nickname || "小畫家";
+    } else {
+      $("#av-nick-guest").value = avatarDraft.nickname || (avatarDraft.role === "teacher" ? "策展老師" : "來賓小畫家");
+    }
+    renderAvatarForm();
+    const dlg = $("#avatar-dialog");
+    if (!dlg.open) dlg.showModal();
+  }
+
+  $("#avatar-dialog").addEventListener("click", (e) => {
+    const r = e.target.closest("[data-av-role]");
+    if (r) {
+      avatarDraft.role = r.dataset.avRole;
+      renderAvatarForm();
+      return;
+    }
+    const h = e.target.closest("[data-av-hair]");
+    if (h) {
+      avatarDraft.hairStyle = h.dataset.avHair;
+      renderAvatarForm();
+      return;
+    }
+    const hat = e.target.closest("[data-av-hat]");
+    if (hat) {
+      avatarDraft.hat = hat.dataset.avHat;
+      renderAvatarForm();
+      return;
+    }
+    const hc = e.target.closest("[data-av-hcolor]");
+    if (hc) {
+      avatarDraft.hairColor = hc.dataset.avHcolor;
+      renderAvatarForm();
+      return;
+    }
+    const oc = e.target.closest("[data-av-ocolor]");
+    if (oc) {
+      avatarDraft.outfitColor = oc.dataset.avOcolor;
+      renderAvatarForm();
+    }
+  });
+
+  $("#avatar-skip-btn").addEventListener("click", () => {
+    const saved = avatarStore.saveProfile(avatarDraft);
+    scene?.setPlayerProfile(saved);
+    $("#avatar-dialog").close();
+  });
+
+  $("#avatar-form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    if (avatarDraft.role === "student") {
+      avatarDraft.classId = $("#av-class").value;
+      avatarDraft.seatNumber = $("#av-seat").value.trim();
+      avatarDraft.nickname = $("#av-nick-student").value.trim() || "小畫家";
+    } else {
+      avatarDraft.nickname =
+        $("#av-nick-guest").value.trim() || (avatarDraft.role === "teacher" ? "策展老師" : "來賓小畫家");
+    }
+    const saved = avatarStore.saveProfile(avatarDraft);
+    scene?.setPlayerProfile(saved);
+    $("#avatar-dialog").close();
+    toast(`🎨 歡迎 ${formatDisplayName(saved)}！快走進美術館逛逛吧！`);
+  });
 
   // 觸控 D-Pad
   const dpadMap = {
@@ -847,13 +978,19 @@ async function init() {
   }
 
   try {
-    const { createScene } = await import("./scene.mjs?v=28");
+    const { createScene } = await import("./scene.mjs?v=31");
     scene = createScene($("#scene"), {
       artworks: store.getAllArtworks(),
       onSelectIsland: () => {},
       onSelectStele: openSteleModal,
       onSelectArtwork: openArtworkModal,
       onSelectCharacter: openCharacterModal,
+      onSelectVisitor: (v) => toast(`👋 ${v.displayName} 剛來逛過這間美術館喔！`),
+      onEnterMuseum: async (roomId) => {
+        avatarStore.recordVisit(roomId);
+        await avatarStore.loadRecentVisitors();
+        scene?.setVisitors(avatarStore.getVisitorsForRoom(roomId));
+      },
       onSelectLogbook: openLogbookModal,
       onFocusChange: updateFocusUI,
       onFailure: () => {
@@ -861,6 +998,7 @@ async function init() {
         $("#map-status").textContent = "3D 場景暫時中斷，請重新整理或使用左側清單探索。";
       }
     });
+    scene.setPlayerProfile(avatarStore.getProfile());
     scene.setTheme(theme);
     scene.setLighting(lighting);
     scene.setReduced(reduced);
