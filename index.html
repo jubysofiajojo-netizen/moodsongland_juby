@@ -6,9 +6,9 @@
   <meta name="theme-color" content="#fff4e3">
   <meta name="description" content="心音畫境島（Heart-Sound Artscape）：視覺藝術跨域線上策展 3D 互動展廳。">
   <title>心音畫境島｜Heart-Sound Artscape</title>
-  <link rel="stylesheet" href="styles.css?v=28">
+  <link rel="stylesheet" href="styles.css?v=31">
   <script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
-  <script type="module" src="js/app.mjs?v=28"></script>
+  <script type="module" src="js/app.mjs?v=31"></script>
 </head>
 <body>
   <header class="header">
@@ -18,6 +18,7 @@
     </a>
     <div class="header-actions">
       <span class="edition">視覺藝術跨域特展 · 601—607</span>
+      <button id="open-avatar-btn">🧑‍🎨 替身換裝</button>
       <button id="open-logbook-btn">🧭 成長日誌</button>
       <button id="open-charts-btn" class="pill-accent">🏆 風雲榜</button>
       <button id="rail-toggle" aria-controls="island-navigation" aria-expanded="true">◧ 收合導覽</button>
@@ -313,6 +314,73 @@
       <button type="button" id="download-cert-png" class="primary">⬇️ 下載證書 PNG</button>
       <button type="button" id="print-cert-btn">🖨️ 列印證書</button>
     </div>
+  </dialog>
+
+  <!-- 我的小畫家替身換裝與登島身分選擇 Modal -->
+  <dialog id="avatar-dialog" class="avatar-dialog" aria-labelledby="avatar-title">
+    <button class="dialog-close icon-button" aria-label="關閉替身設定">✕</button>
+    <span class="stele-badge" style="background:linear-gradient(135deg,#7cc6fe,#bfa5f5)">PAINTER AVATAR · 小畫家登島證</span>
+    <h2 id="avatar-title">🧑‍🎨 選擇登島身分與小畫家裝扮</h2>
+    <p class="avatar-sub">打造你的專屬 3D 小畫家替身，走進各班美術館逛展、賞畫，還能遇見近期來訪的同學與家長喔！</p>
+
+    <form id="avatar-form">
+      <div class="avatar-section">
+        <span class="picker-label">1. 你的登島身分：</span>
+        <div id="avatar-role-tabs" class="role-tabs"></div>
+      </div>
+
+      <div id="avatar-student-fields" class="form-row avatar-identity-row">
+        <label>
+          <span>班級</span>
+          <select id="av-class">
+            <option value="601">601 班</option>
+            <option value="602">602 班</option>
+            <option value="603">603 班</option>
+            <option value="604">604 班</option>
+            <option value="605">605 班</option>
+            <option value="606">606 班</option>
+            <option value="607">607 班</option>
+          </select>
+        </label>
+        <label>
+          <span>座號</span>
+          <input id="av-seat" type="text" maxlength="4" placeholder="例：05" value="01">
+        </label>
+        <label>
+          <span>暱稱／藝名</span>
+          <input id="av-nick-student" type="text" maxlength="16" placeholder="例：小畫家" value="小畫家">
+        </label>
+      </div>
+
+      <div id="avatar-guest-fields" class="avatar-guest-row" hidden>
+        <label>
+          <span id="av-guest-label">稱呼（免填座號）</span>
+          <input id="av-nick-guest" type="text" maxlength="16" placeholder="例：小叡媽媽／美術老師">
+        </label>
+      </div>
+
+      <div class="avatar-section">
+        <span class="picker-label">2. 髮型與頭飾：</span>
+        <div id="avatar-hair-styles" class="sel-pills"></div>
+        <div id="avatar-hats" class="sel-pills"></div>
+      </div>
+
+      <div class="avatar-colors-grid">
+        <div>
+          <span class="picker-label">3. 髮色：</span>
+          <div id="avatar-hair-colors" class="color-dots"></div>
+        </div>
+        <div>
+          <span class="picker-label">4. 小畫家服裝色系：</span>
+          <div id="avatar-outfit-colors" class="color-dots"></div>
+        </div>
+      </div>
+
+      <div class="avatar-actions">
+        <button type="button" id="avatar-skip-btn">先逛逛</button>
+        <button type="submit" class="primary">✨ 完成換裝並登島！</button>
+      </div>
+    </form>
   </dialog>
 
   <!-- 操作說明 -->
