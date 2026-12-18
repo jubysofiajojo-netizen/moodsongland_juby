@@ -1,4 +1,4 @@
-import { GAS_API_URL } from "../data.js?v=26";
+import { GAS_API_URL } from "../data.js?v=28";
 
 const LOGBOOK_KEY = "heart-sound-logbook-v1";
 export const TEACHER_PASSCODE = "602651314";
