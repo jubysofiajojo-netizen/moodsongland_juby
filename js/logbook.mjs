@@ -1,7 +1,6 @@
-import { GAS_API_URL } from "../data.js?v=28";
+import { GAS_API_URL } from "../data.js?v=31";
 
 const LOGBOOK_KEY = "heart-sound-logbook-v1";
-export const TEACHER_PASSCODE = "602651314";
 
 export const SEL_DIMENSIONS = [
   {
@@ -166,13 +165,27 @@ export function createLogbookStore() {
     return entry;
   }
 
-  function setStatus(logId, status) {
+  function setStatus(logId, status, passcode = "") {
     const item = logs.find((l) => l.id === logId);
     if (!item) return null;
     item.status = status;
     persist();
-    syncLogToGAS({ action: "moderate", id: logId, status });
+    syncLogToGAS({ action: "moderate", id: logId, status, passcode: String(passcode || "").trim() });
     return item;
+  }
+
+  async function verifyTeacher(passcode) {
+    if (!GAS_API_URL) return false;
+    try {
+      const res = await fetch(
+        `${GAS_API_URL}?action=verify&passcode=${encodeURIComponent(String(passcode || "").trim())}&t=${Date.now()}`
+      );
+      if (!res.ok) return false;
+      const data = await res.json();
+      return Boolean(data?.ok);
+    } catch {
+      return false;
+    }
   }
 
   return {
@@ -181,6 +194,7 @@ export function createLogbookStore() {
     getPendingCount,
     submitLog,
     setStatus,
+    verifyTeacher,
     loadRemote
   };
 }
