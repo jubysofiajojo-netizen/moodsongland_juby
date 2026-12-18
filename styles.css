@@ -1562,3 +1562,128 @@ dialog::backdrop {
     display: none !important;
   }
 }
+
+
+/* Avatar Customizer Modal & Visitor Badges */
+.avatar-dialog {
+  max-width: min(580px, calc(100vw - 24px));
+  width: 580px;
+}
+
+.avatar-dialog h2 {
+  margin: 6px 0 6px;
+  font-size: 22px;
+}
+
+.avatar-sub {
+  margin: 0 0 16px;
+  font-size: 13px;
+  color: var(--muted);
+  line-height: 1.6;
+}
+
+.avatar-section {
+  margin-bottom: 14px;
+}
+
+.role-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.role-tabs button {
+  font-size: 13px;
+  font-weight: 700;
+  padding: 9px 8px;
+  border-radius: 14px;
+  background: var(--bg);
+}
+
+.role-tabs button.selected {
+  background: var(--primary);
+  color: #fff;
+  border-color: transparent;
+}
+
+.avatar-identity-row {
+  grid-template-columns: 95px 80px minmax(0, 1fr);
+}
+
+.form-row[hidden],
+.avatar-guest-row[hidden] {
+  display: none !important;
+}
+
+.avatar-guest-row {
+  margin-bottom: 14px;
+}
+
+.avatar-guest-row label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.avatar-guest-row input {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 9px 12px;
+  background: var(--bg);
+}
+
+.avatar-colors-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  margin-bottom: 18px;
+}
+
+.color-dots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.color-dot {
+  width: 34px;
+  height: 34px;
+  min-height: 34px;
+  padding: 0;
+  border-radius: 50%;
+  border: 3px solid transparent;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
+}
+
+.color-dot.selected {
+  border-color: var(--ink);
+  transform: scale(1.12);
+}
+
+.avatar-actions {
+  display: flex;
+  gap: 10px;
+}
+
+.avatar-actions button:first-child {
+  flex: 0.45;
+}
+
+.avatar-actions button:last-child {
+  flex: 1;
+}
+
+.person-label.player-self > span {
+  background: linear-gradient(135deg, #e7f5ff, #f3f0ff);
+  border-color: #7c5295;
+  color: #392d4b;
+  font-weight: 800;
+}
+
+.person-label.visitor-badge > span {
+  background: #fff9db;
+  border-color: #f08c00;
+  color: #703b14;
+}
