@@ -3,15 +3,15 @@ import { OrbitControls } from "../vendor/OrbitControls.js";
 import { CSS2DRenderer, CSS2DObject } from "../vendor/CSS2DRenderer.js";
 import { placeOverviewLabels } from "./overview-labels.mjs";
 import { createSeascape } from "./seascape.mjs?v=15";
-import { createInterior } from "./interior.mjs?v=28";
+import { createInterior } from "./interior.mjs?v=31";
 import { CHARACTERS_DATA, buildCharacterMesh, animateCharacterWalk } from "./characters.mjs?v=9";
-import { CLASSES_META, STELES_DATA } from "../data.js?v=28";
+import { CLASSES_META, STELES_DATA } from "../data.js?v=29";
 
 const RAINBOW_COLORS = ["#ff8fa3", "#ffad7a", "#ffd972", "#7fd4b3", "#7cc6fe", "#bfa5f5"];
 
 export function createScene(
   host,
-  { artworks, onSelectIsland, onSelectStele, onSelectArtwork, onSelectCharacter, onSelectLogbook, onFocusChange, onFailure }
+  { artworks, onSelectIsland, onSelectStele, onSelectArtwork, onSelectCharacter, onSelectVisitor, onEnterMuseum, onSelectLogbook, onFocusChange, onFailure }
 ) {
   const scene = new THREE.Scene();
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: "low-power" });
@@ -1039,6 +1039,7 @@ export function createScene(
     onSelectStele,
     onSelectArtwork,
     onSelectCharacter,
+    onSelectVisitor,
     onInvalidate: invalidate
   });
 
@@ -1048,6 +1049,7 @@ export function createScene(
     flight = null;
     labelRenderer.domElement.hidden = true;
     onFocusChange?.("interior");
+    onEnterMuseum?.(id);
     invalidate();
   }
 
@@ -1160,6 +1162,12 @@ export function createScene(
     focusIsland,
     focusArtwork,
     enterBuilding,
+    setPlayerProfile(profile) {
+      interior.setPlayerProfile(profile);
+    },
+    setVisitors(list) {
+      interior.setVisitors(list);
+    },
     setMoveInput(dx, dz) {
       if (interior.active) {
         interior.setMoveInput(dx, dz);
