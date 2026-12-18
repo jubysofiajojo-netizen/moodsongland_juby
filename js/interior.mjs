@@ -5,29 +5,66 @@ import {
   STELES_DATA,
   toDirectImageUrl,
   createPlaceholderCover
-} from "../data.js?v=28";
+} from "../data.js?v=29";
 import { CHARACTERS_DATA, buildCharacterMesh, animateCharacterWalk } from "./characters.mjs?v=9";
+import { buildPainterAvatar, formatDisplayName } from "./avatar.mjs?v=31";
 
 export function createInterior(
   renderer,
   host,
-  { artworks, onExit, onSelectStele, onSelectArtwork, onSelectCharacter, onInvalidate }
+  { artworks, onExit, onSelectStele, onSelectArtwork, onSelectCharacter, onSelectVisitor, onInvalidate }
 ) {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color("#f3ecf8");
 
   const camera = new THREE.PerspectiveCamera(58, 1, 0.1, 80);
-  const playerPos = new THREE.Vector3(0, 2.15, 4.8);
+  const playerPos = new THREE.Vector3(0, 0, 4.4);
   let yaw = 0;
-  let pitch = -0.04;
-  let fov = 58;
+  let pitch = 0.24;
+  let camDist = 3.4;
+  let playerWalkPhase = 0;
   const keys = new Set();
   let touchMove = { x: 0, z: 0 };
 
+  let playerAvatar = null;
+  let playerLabelObj = null;
+  let playerLabelBtn = null;
+  const playerGroup = new THREE.Group();
+  scene.add(playerGroup);
+
+  function setPlayerProfile(profile) {
+    if (playerAvatar) {
+      playerGroup.remove(playerAvatar);
+    }
+    playerAvatar = buildPainterAvatar(profile);
+    playerAvatar.scale.setScalar(1.0);
+    playerGroup.add(playerAvatar);
+
+    if (!playerLabelBtn) {
+      playerLabelBtn = document.createElement("button");
+      playerLabelBtn.className = "person-label player-self";
+      playerLabelObj = new CSS2DObject(playerLabelBtn);
+      playerLabelObj.position.set(0, 1.95, 0);
+      playerGroup.add(playerLabelObj);
+    }
+    playerLabelBtn.innerHTML = `<span>✨ ${formatDisplayName(profile)}</span>`;
+    onInvalidate?.();
+  }
+  setPlayerProfile({});
+
   function syncCameraPose() {
-    camera.position.copy(playerPos);
-    const euler = new THREE.Euler(pitch, yaw, 0, "YXZ");
-    camera.quaternion.setFromEuler(euler);
+    playerGroup.position.copy(playerPos);
+    const room = rooms.get(currentRoomId);
+    const horiz = Math.cos(pitch) * camDist;
+    const vert = Math.sin(pitch) * camDist + 1.55;
+    let cx = playerPos.x + Math.sin(yaw) * horiz;
+    let cz = playerPos.z + Math.cos(yaw) * horiz;
+    if (room) {
+      cx = THREE.MathUtils.clamp(cx, -room.width / 2 + 0.85, room.width / 2 - 0.85);
+      cz = THREE.MathUtils.clamp(cz, -room.depth / 2 + 0.85, room.depth / 2 - 0.85);
+    }
+    camera.position.set(cx, THREE.MathUtils.clamp(vert, 1.2, 4.4), cz);
+    camera.lookAt(playerPos.x, playerPos.y + 1.15, playerPos.z);
   }
 
   window.addEventListener("keydown", (e) => {
@@ -47,9 +84,8 @@ export function createInterior(
     (e) => {
       if (!active) return;
       e.preventDefault();
-      fov = THREE.MathUtils.clamp(fov + e.deltaY * 0.03, 32, 74);
-      camera.fov = fov;
-      camera.updateProjectionMatrix();
+      camDist = THREE.MathUtils.clamp(camDist + e.deltaY * 0.003, 1.8, 4.8);
+      syncCameraPose();
       onInvalidate?.();
     },
     { passive: false }
@@ -503,6 +539,60 @@ export function createInterior(
     indoorActors.push(actorObj);
   });
 
+  // =========================================================================
+  // 4. B1 近期訪客替身（由 Google Apps Script 讀取近期來訪同學／家長）
+  // =========================================================================
+  const visitorGroup = new THREE.Group();
+  scene.add(visitorGroup);
+  const visitorActors = [];
+  let visitorPickables = [];
+
+  function setVisitors(list = []) {
+    visitorGroup.clear();
+    visitorActors.length = 0;
+    visitorPickables = [];
+    list.slice(0, 5).forEach((v, idx) => {
+      const vg = buildPainterAvatar(v.avatar || {});
+      vg.scale.setScalar(1.0);
+      visitorGroup.add(vg);
+
+      const vBtn = document.createElement("button");
+      vBtn.className = "person-label visitor-badge";
+      vBtn.innerHTML = `<span>👋 ${v.displayName}</span>`;
+      vBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        onSelectVisitor?.(v);
+      });
+      const vLabel = new CSS2DObject(vBtn);
+      vLabel.position.set(0, 1.95, 0);
+      vg.add(vLabel);
+
+      const spotIdx = (idx * 2 + 1) % GALLERY_SPOTS.length;
+      const spot = GALLERY_SPOTS[spotIdx];
+      vg.position.set(spot.x, 0, spot.z);
+
+      const vObj = {
+        id: v.visitorKey,
+        g: vg,
+        button: vBtn,
+        visibleInRoom: true,
+        spotIdx,
+        pauseTimer: 2.5 + idx * 1.1,
+        walkPhase: idx * 0.9,
+        speed: 0.9
+      };
+      vg.traverse((m) => {
+        if (m.isMesh) {
+          m.userData.visitor = v;
+          m.userData.actor = vObj;
+          visitorPickables.push(m);
+        }
+      });
+      visitorActors.push(vObj);
+    });
+    onInvalidate?.();
+  }
+
   buildCenterMuseum();
 
   let active = false;
@@ -527,8 +617,8 @@ export function createInterior(
       const dx = e.clientX - lastDrag.x;
       const dy = e.clientY - lastDrag.y;
       lastDrag = { x: e.clientX, y: e.clientY };
-      yaw += dx * 0.0045;
-      pitch = THREE.MathUtils.clamp(pitch + dy * 0.0035, -0.55, 0.55);
+      yaw -= dx * 0.0045;
+      pitch = THREE.MathUtils.clamp(pitch + dy * 0.0035, 0.04, 0.58);
       syncCameraPose();
       onInvalidate?.();
       return;
@@ -537,7 +627,7 @@ export function createInterior(
     pointer.set(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
     raycaster.setFromCamera(pointer, camera);
     const room = rooms.get(currentRoomId);
-    const visibleActors = actorPickables.filter((m) => m.userData.actor?.visibleInRoom);
+    const visibleActors = [...actorPickables, ...visitorPickables].filter((m) => m.userData.actor?.visibleInRoom);
     const list = [...visibleActors, ...(room?.pickables || [])];
     const hit = raycaster.intersectObjects(list, false)[0];
     renderer.domElement.style.cursor = hit ? "pointer" : "grab";
@@ -555,13 +645,15 @@ export function createInterior(
     pointer.set(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
     raycaster.setFromCamera(pointer, camera);
     const room = rooms.get(currentRoomId);
-    const visibleActors = actorPickables.filter((m) => m.userData.actor?.visibleInRoom);
+    const visibleActors = [...actorPickables, ...visitorPickables].filter((m) => m.userData.actor?.visibleInRoom);
     const list = [...visibleActors, ...(room?.pickables || [])];
     const hit = raycaster.intersectObjects(list, false)[0];
     if (!hit) return;
 
     const u = hit.object.userData;
-    if (u.characterId) {
+    if (u.visitor) {
+      onSelectVisitor?.(u.visitor);
+    } else if (u.characterId) {
       onSelectCharacter?.(u.characterId);
     } else if (u.steleId) {
       onSelectStele?.(u.steleId);
@@ -582,11 +674,11 @@ export function createInterior(
     if (!room) return;
     currentRoomId = id;
     active = true;
-    playerPos.set(0, 2.15, 4.8);
+    playerPos.set(0, 0, 4.4);
     yaw = 0;
-    pitch = -0.04;
-    fov = 58;
-    camera.fov = fov;
+    pitch = 0.24;
+    camDist = 3.4;
+    playerGroup.rotation.y = Math.PI;
     syncCameraPose();
 
     // 每個展廳只安排島主啾比 + 2 位精靈安靜觀賞作品，避免室內擁擠頭暈
@@ -632,14 +724,14 @@ export function createInterior(
 
   function render(dt, reduced) {
     if (!active) return;
+    const allNpcs = [...indoorActors, ...visitorActors];
     if (!reduced) {
       elapsed += dt;
-      for (const a of indoorActors) {
+      for (const a of allNpcs) {
         if (!a.visibleInRoom) continue;
         const target = GALLERY_SPOTS[a.spotIdx];
         if (a.pauseTimer > 0) {
           a.pauseTimer -= dt;
-          // 停下欣賞畫作或聊天，面向畫作
           const targetYaw = Math.atan2(target.lookAt[0] - a.g.position.x, target.lookAt[1] - a.g.position.z);
           let diff = targetYaw - a.g.rotation.y;
           while (diff > Math.PI) diff -= Math.PI * 2;
@@ -648,20 +740,16 @@ export function createInterior(
           a.g.position.y = 0;
           animateCharacterWalk(a.g, 0, false);
           if (a.pauseTimer <= 0) {
-            // 只有在下一個位置沒有其他精靈佔用時才出發
             const nextIdx = (a.spotIdx + 1) % GALLERY_SPOTS.length;
             const nextSpot = GALLERY_SPOTS[nextIdx];
-            const blocked = indoorActors.some(
+            const blocked = allNpcs.some(
               (o) =>
                 o.visibleInRoom &&
                 o !== a &&
                 (o.spotIdx === nextIdx || Math.hypot(o.g.position.x - nextSpot.x, o.g.position.z - nextSpot.z) < 1.8)
             );
-            if (!blocked) {
-              a.spotIdx = nextIdx;
-            } else {
-              a.pauseTimer = 1.2;
-            }
+            if (!blocked) a.spotIdx = nextIdx;
+            else a.pauseTimer = 1.2;
           }
           continue;
         }
@@ -680,16 +768,13 @@ export function createInterior(
         const dirX = dx / dist;
         const dirZ = dz / dist;
 
-        // 檢查前方是否有其他精靈，若有則禮貌停步讓行，並維持最小安全距離避免身體重疊
         let shouldYield = false;
-        for (const o of indoorActors) {
+        for (const o of allNpcs) {
           if (!o.visibleInRoom || o === a) continue;
           const ox = o.g.position.x - a.g.position.x;
           const oz = o.g.position.z - a.g.position.z;
           const d = Math.hypot(ox, oz);
-          if (d < 1.75 && ox * dirX + oz * dirZ > 0) {
-            shouldYield = true;
-          }
+          if (d < 1.75 && ox * dirX + oz * dirZ > 0) shouldYield = true;
           if (d > 0.001 && d < 1.4) {
             const push = (1.4 - d) * 0.5;
             a.g.position.x -= (ox / d) * push;
@@ -715,7 +800,7 @@ export function createInterior(
       }
     }
 
-    // 第一人稱室內漫步（WASD / 方向鍵 / 觸控方向鍵，自動貼牆與繞過長椅）
+    // 第三人稱替身室內漫步（WASD / 方向鍵 / 觸控方向鍵，自動貼牆與繞過長椅）
     const room = rooms.get(currentRoomId);
     if (room) {
       let mx = touchMove.x;
@@ -729,24 +814,25 @@ export function createInterior(
         const len = Math.hypot(mx, mz);
         const nx = mx / len;
         const nz = mz / len;
-        const step = 4.6 * Math.max(dt, 0.016);
+        const step = 4.4 * Math.max(dt, 0.016);
         const fwdX = -Math.sin(yaw);
         const fwdZ = -Math.cos(yaw);
         const rightX = Math.cos(yaw);
         const rightZ = -Math.sin(yaw);
+        const moveX = rightX * nx + fwdX * -nz;
+        const moveZ = rightZ * nx + fwdZ * -nz;
 
         const nextX = THREE.MathUtils.clamp(
-          playerPos.x + (rightX * nx + fwdX * -nz) * step,
-          -room.width / 2 + 1.25,
-          room.width / 2 - 1.25
+          playerPos.x + moveX * step,
+          -room.width / 2 + 1.15,
+          room.width / 2 - 1.15
         );
         const nextZ = THREE.MathUtils.clamp(
-          playerPos.z + (rightZ * nx + fwdZ * -nz) * step,
-          -room.depth / 2 + 1.25,
-          room.depth / 2 - 1.25
+          playerPos.z + moveZ * step,
+          -room.depth / 2 + 1.15,
+          room.depth / 2 - 1.15
         );
 
-        // 避開中央長椅
         const bx = 2.25;
         const bz = 0.95;
         if (Math.abs(nextX) < bx && Math.abs(nextZ) < bz) {
@@ -756,6 +842,14 @@ export function createInterior(
           playerPos.x = nextX;
           playerPos.z = nextZ;
         }
+        playerWalkPhase += dt * 7.5;
+        playerPos.y = Math.abs(Math.sin(playerWalkPhase)) * 0.04;
+        playerGroup.rotation.y = Math.atan2(moveX, moveZ);
+        if (playerAvatar) animateCharacterWalk(playerAvatar, playerWalkPhase, true);
+        syncCameraPose();
+      } else {
+        playerPos.y = 0;
+        if (playerAvatar) animateCharacterWalk(playerAvatar, 0, false);
         syncCameraPose();
       }
     }
@@ -771,6 +865,8 @@ export function createInterior(
     get roomId() {
       return currentRoomId;
     },
+    setPlayerProfile,
+    setVisitors,
     setMoveInput(dx, dz) {
       touchMove = { x: dx, z: dz };
       if (dx !== 0 || dz !== 0) onInvalidate?.();
