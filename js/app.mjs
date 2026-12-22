@@ -423,9 +423,7 @@ function bindEvents() {
   $("#welcome-note").textContent = CURATOR_INFO.curatorNote;
   $("#start-explore-btn").addEventListener("click", () => {
     $("#welcome-banner").hidden = true;
-    if (!avatarStore.getProfile().configured) {
-      openAvatarModal();
-    }
+    openAvatarModal();
   });
   $("#open-welcome-btn").addEventListener("click", () => {
     $("#welcome-banner").hidden = false;
