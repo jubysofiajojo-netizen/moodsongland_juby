@@ -263,7 +263,17 @@ export function createAvatarStore() {
 
   function getVisitorsForRoom(roomId) {
     const list = visitorsByRoom[roomId] || [];
-    return list.filter((v) => v.visitorKey !== profile.visitorKey).slice(0, 5);
+    const now = Date.now();
+    const ONLINE_WINDOW_MS = 3 * 60 * 1000;
+    return list
+      .filter((v) => v.visitorKey !== profile.visitorKey)
+      .map((v) => {
+        const ts = v.timestamp ? Date.parse(v.timestamp) : NaN;
+        const isOnline = Number.isFinite(ts) && now - ts <= ONLINE_WINDOW_MS;
+        return { ...v, isOnline };
+      })
+      .sort((a, b) => Number(b.isOnline) - Number(a.isOnline))
+      .slice(0, 5);
   }
 
   return {
