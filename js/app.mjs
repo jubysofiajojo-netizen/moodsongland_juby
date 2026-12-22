@@ -15,7 +15,7 @@ import {
   buildNavigatorCertificateSvg,
   certificateSvgToPngBlob
 } from "./logbook.mjs?v=31";
-import { AVATAR_OPTIONS, createAvatarStore, formatDisplayName } from "./avatar.mjs?v=31";
+import { AVATAR_OPTIONS, createAvatarStore, formatDisplayName } from "./avatar.mjs?v=34";
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
@@ -975,19 +975,46 @@ async function init() {
     return;
   }
 
+  let visitorPollTimer = null;
+  let activeMuseumRoomId = null;
+
+  async function syncRoomVisitors(roomId, sendHeartbeat = false) {
+    if (!roomId || activeMuseumRoomId !== roomId) return;
+    if (sendHeartbeat) {
+      avatarStore.recordVisit(roomId);
+    }
+    await avatarStore.loadRecentVisitors();
+    if (activeMuseumRoomId === roomId) {
+      scene?.setVisitors(avatarStore.getVisitorsForRoom(roomId));
+    }
+  }
+
   try {
-    const { createScene } = await import("./scene.mjs?v=31");
+    const { createScene } = await import("./scene.mjs?v=34");
     scene = createScene($("#scene"), {
       artworks: store.getAllArtworks(),
       onSelectIsland: () => {},
       onSelectStele: openSteleModal,
       onSelectArtwork: openArtworkModal,
       onSelectCharacter: openCharacterModal,
-      onSelectVisitor: (v) => toast(`👋 ${v.displayName} 剛來逛過這間美術館喔！`),
+      onSelectVisitor: (v) =>
+        toast(
+          v.isOnline
+            ? `🟢 ${v.displayName} 目前正在這間美術館逛展喔！`
+            : `👋 ${v.displayName} 剛來逛過這間美術館喔！`
+        ),
       onEnterMuseum: async (roomId) => {
-        avatarStore.recordVisit(roomId);
-        await avatarStore.loadRecentVisitors();
-        scene?.setVisitors(avatarStore.getVisitorsForRoom(roomId));
+        if (visitorPollTimer) {
+          clearInterval(visitorPollTimer);
+          visitorPollTimer = null;
+        }
+        activeMuseumRoomId = roomId || null;
+        if (!roomId) return;
+        await syncRoomVisitors(roomId, true);
+        visitorPollTimer = setInterval(() => {
+          if (document.hidden || activeMuseumRoomId !== roomId) return;
+          syncRoomVisitors(roomId, true);
+        }, 18000);
       },
       onSelectLogbook: openLogbookModal,
       onFocusChange: updateFocusUI,
