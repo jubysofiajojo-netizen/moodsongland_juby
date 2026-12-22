@@ -7,7 +7,7 @@ import {
   createPlaceholderCover
 } from "../data.js?v=29";
 import { CHARACTERS_DATA, buildCharacterMesh, animateCharacterWalk } from "./characters.mjs?v=9";
-import { buildPainterAvatar, formatDisplayName } from "./avatar.mjs?v=31";
+import { buildPainterAvatar, formatDisplayName } from "./avatar.mjs?v=34";
 
 export function createInterior(
   renderer,
@@ -548,17 +548,43 @@ export function createInterior(
   let visitorPickables = [];
 
   function setVisitors(list = []) {
-    visitorGroup.clear();
-    visitorActors.length = 0;
-    visitorPickables = [];
-    list.slice(0, 5).forEach((v, idx) => {
+    const nextList = list.slice(0, 5);
+    const nextMap = new Map(nextList.map((v) => [v.visitorKey, v]));
+
+    // 移除已離開或逾時的訪客，保留仍在館內的訪客繼續漫步不瞬移
+    for (let i = visitorActors.length - 1; i >= 0; i--) {
+      const actor = visitorActors[i];
+      if (!nextMap.has(actor.id)) {
+        visitorGroup.remove(actor.g);
+        actor.button.remove();
+        visitorActors.splice(i, 1);
+      }
+    }
+
+    const existingById = new Map(visitorActors.map((a) => [a.id, a]));
+    const usedSpots = new Set([
+      ...indoorActors.filter((a) => a.visibleInRoom).map((a) => a.spotIdx),
+      ...visitorActors.map((a) => a.spotIdx)
+    ]);
+
+    nextList.forEach((v, idx) => {
+      const badge = `${v.isOnline ? "🟢" : "👋"} ${v.displayName}`;
+      const existing = existingById.get(v.visitorKey);
+      if (existing) {
+        existing.button.innerHTML = `<span>${badge}</span>`;
+        existing.g.traverse((m) => {
+          if (m.isMesh) m.userData.visitor = v;
+        });
+        return;
+      }
+
       const vg = buildPainterAvatar(v.avatar || {});
       vg.scale.setScalar(1.0);
       visitorGroup.add(vg);
 
       const vBtn = document.createElement("button");
       vBtn.className = "person-label visitor-badge";
-      vBtn.innerHTML = `<span>👋 ${v.displayName}</span>`;
+      vBtn.innerHTML = `<span>${badge}</span>`;
       vBtn.addEventListener("click", (e) => {
         e.stopPropagation();
         onSelectVisitor?.(v);
@@ -567,7 +593,15 @@ export function createInterior(
       vLabel.position.set(0, 1.95, 0);
       vg.add(vLabel);
 
-      const spotIdx = (idx * 2 + 1) % GALLERY_SPOTS.length;
+      let spotIdx = (idx * 2 + 1) % GALLERY_SPOTS.length;
+      for (let step = 0; step < GALLERY_SPOTS.length; step++) {
+        const cand = (spotIdx + step) % GALLERY_SPOTS.length;
+        if (!usedSpots.has(cand)) {
+          spotIdx = cand;
+          break;
+        }
+      }
+      usedSpots.add(spotIdx);
       const spot = GALLERY_SPOTS[spotIdx];
       vg.position.set(spot.x, 0, spot.z);
 
@@ -585,11 +619,17 @@ export function createInterior(
         if (m.isMesh) {
           m.userData.visitor = v;
           m.userData.actor = vObj;
-          visitorPickables.push(m);
         }
       });
       visitorActors.push(vObj);
     });
+
+    visitorPickables = [];
+    for (const actor of visitorActors) {
+      actor.g.traverse((m) => {
+        if (m.isMesh) visitorPickables.push(m);
+      });
+    }
     onInvalidate?.();
   }
 
@@ -722,13 +762,58 @@ export function createInterior(
     labelRenderer.setSize(w, h);
   }
 
+  function resolveObstacles(x, z, room, actors, ignoreActor = null, minActorDist = 0.95) {
+    let rx = THREE.MathUtils.clamp(x, -room.width / 2 + 1.15, room.width / 2 - 1.15);
+    let rz = THREE.MathUtils.clamp(z, -room.depth / 2 + 1.15, room.depth / 2 - 1.15);
+    const bx = 2.25;
+    const bz = 0.95;
+    for (let iter = 0; iter < 2; iter++) {
+      for (const o of actors) {
+        if (!o.visibleInRoom || o === ignoreActor) continue;
+        const dx = rx - o.g.position.x;
+        const dz = rz - o.g.position.z;
+        const d = Math.hypot(dx, dz);
+        if (d < minActorDist) {
+          const nx = d > 0.001 ? dx / d : 1;
+          const nz = d > 0.001 ? dz / d : 0;
+          rx = o.g.position.x + nx * minActorDist;
+          rz = o.g.position.z + nz * minActorDist;
+        }
+      }
+      if (Math.abs(rx) < bx && Math.abs(rz) < bz) {
+        const penX = bx - Math.abs(rx);
+        const penZ = bz - Math.abs(rz);
+        if (penX < penZ) rx = rx >= 0 ? bx : -bx;
+        else rz = rz >= 0 ? bz : -bz;
+      }
+      rx = THREE.MathUtils.clamp(rx, -room.width / 2 + 1.15, room.width / 2 - 1.15);
+      rz = THREE.MathUtils.clamp(rz, -room.depth / 2 + 1.15, room.depth / 2 - 1.15);
+    }
+    return { x: rx, z: rz };
+  }
+
   function render(dt, reduced) {
     if (!active) return;
+    const room = rooms.get(currentRoomId);
     const allNpcs = [...indoorActors, ...visitorActors];
-    if (!reduced) {
+    if (!reduced && room) {
       elapsed += dt;
       for (const a of allNpcs) {
         if (!a.visibleInRoom) continue;
+
+        // 任何時候（包含停下來看畫時）都保持角色間安全距離，避免重疊造成破圖
+        const sep = resolveObstacles(a.g.position.x, a.g.position.z, room, allNpcs, a, 1.35);
+        a.g.position.x = sep.x;
+        a.g.position.z = sep.z;
+        const pdx = a.g.position.x - playerPos.x;
+        const pdz = a.g.position.z - playerPos.z;
+        const pdist = Math.hypot(pdx, pdz);
+        if (pdist > 0.001 && pdist < 1.0) {
+          const push = (1.0 - pdist) * 0.5;
+          a.g.position.x += (pdx / pdist) * push;
+          a.g.position.z += (pdz / pdist) * push;
+        }
+
         const target = GALLERY_SPOTS[a.spotIdx];
         if (a.pauseTimer > 0) {
           a.pauseTimer -= dt;
@@ -775,11 +860,12 @@ export function createInterior(
           const oz = o.g.position.z - a.g.position.z;
           const d = Math.hypot(ox, oz);
           if (d < 1.75 && ox * dirX + oz * dirZ > 0) shouldYield = true;
-          if (d > 0.001 && d < 1.4) {
-            const push = (1.4 - d) * 0.5;
-            a.g.position.x -= (ox / d) * push;
-            a.g.position.z -= (oz / d) * push;
-          }
+        }
+        {
+          const ox = playerPos.x - a.g.position.x;
+          const oz = playerPos.z - a.g.position.z;
+          const d = Math.hypot(ox, oz);
+          if (d < 1.5 && ox * dirX + oz * dirZ > 0) shouldYield = true;
         }
 
         if (shouldYield) {
@@ -791,8 +877,9 @@ export function createInterior(
         const vx = dirX * a.speed;
         const vz = dirZ * a.speed;
 
-        a.g.position.x += vx * dt;
-        a.g.position.z += vz * dt;
+        const moved = resolveObstacles(a.g.position.x + vx * dt, a.g.position.z + vz * dt, room, allNpcs, a, 1.35);
+        a.g.position.x = moved.x;
+        a.g.position.z = moved.z;
         a.walkPhase += dt * 4.8;
         a.g.position.y = Math.abs(Math.sin(a.walkPhase)) * 0.045;
         a.g.rotation.y = Math.atan2(vx, vz);
@@ -800,8 +887,7 @@ export function createInterior(
       }
     }
 
-    // 第三人稱替身室內漫步（WASD / 方向鍵 / 觸控方向鍵，自動貼牆與繞過長椅）
-    const room = rooms.get(currentRoomId);
+    // 第三人稱替身室內漫步（WASD / 方向鍵 / 觸控方向鍵，自動貼牆、繞過長椅並與其他同學／精靈碰撞）
     if (room) {
       let mx = touchMove.x;
       let mz = touchMove.z;
@@ -822,32 +908,26 @@ export function createInterior(
         const moveX = rightX * nx + fwdX * -nz;
         const moveZ = rightZ * nx + fwdZ * -nz;
 
-        const nextX = THREE.MathUtils.clamp(
+        const resolved = resolveObstacles(
           playerPos.x + moveX * step,
-          -room.width / 2 + 1.15,
-          room.width / 2 - 1.15
-        );
-        const nextZ = THREE.MathUtils.clamp(
           playerPos.z + moveZ * step,
-          -room.depth / 2 + 1.15,
-          room.depth / 2 - 1.15
+          room,
+          allNpcs,
+          null,
+          0.95
         );
+        playerPos.x = resolved.x;
+        playerPos.z = resolved.z;
 
-        const bx = 2.25;
-        const bz = 0.95;
-        if (Math.abs(nextX) < bx && Math.abs(nextZ) < bz) {
-          if (Math.abs(playerPos.x) >= bx) playerPos.z = nextZ;
-          else if (Math.abs(playerPos.z) >= bz) playerPos.x = nextX;
-        } else {
-          playerPos.x = nextX;
-          playerPos.z = nextZ;
-        }
         playerWalkPhase += dt * 7.5;
         playerPos.y = Math.abs(Math.sin(playerWalkPhase)) * 0.04;
         playerGroup.rotation.y = Math.atan2(moveX, moveZ);
         if (playerAvatar) animateCharacterWalk(playerAvatar, playerWalkPhase, true);
         syncCameraPose();
       } else {
+        const resolved = resolveObstacles(playerPos.x, playerPos.z, room, allNpcs, null, 0.95);
+        playerPos.x = resolved.x;
+        playerPos.z = resolved.z;
         playerPos.y = 0;
         if (playerAvatar) animateCharacterWalk(playerAvatar, 0, false);
         syncCameraPose();
