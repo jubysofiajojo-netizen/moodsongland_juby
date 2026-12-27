@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { GAS_API_URL } from "../data.js?v=29";
+import { GAS_API_URL } from "../data.js?v=35";
 
 const AVATAR_KEY = "heart-sound-avatar-v1";
 
